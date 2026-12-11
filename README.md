@@ -1,4 +1,4 @@
-# SELENE 2070 — Progressive Industrialization of the Moon
+# MOON 2070 — Progressive Industrialization of the Moon
 
 An interactive, animated, responsive front-end web application built with **HTML5, CSS3, JavaScript, and Vue 3 (Options API via CDN)** tracing humanity's expansion onto the Moon from the first Apollo landing in **1969** to a self-sustaining cislunar industrial civilization in **2070**.
 
