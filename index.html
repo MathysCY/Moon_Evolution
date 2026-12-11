@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SELENE 2070 — Progressive Industrialization of the Moon</title>
+    <meta
+        name="description"
+        content="Interactive animated journey through the progressive industrialization of the Moon from Apollo 11 (1969) to Artemis Base Camp and 2070 cislunar civilization."
+    />
+
+    <!-- Aerospace Precision Typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
+        rel="stylesheet"
+    />
+
+    <!-- Stylesheet -->
+    <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+    <div id="app" v-cloak class="app-shell">
+        <!-- Docked Top Telemetry Bar -->
+        <telemetry-hud
+            :formatted-year="interpolatedYear"
+            :current-era="currentEra"
+            :metrics="interpolatedMetrics"
+            :is-dossier-open="isDossierOpen"
+            :cinema-mode="cinemaMode"
+            :log-count="missionLogs.length"
+            @toggle-dossier="toggleDossier"
+            @toggle-cinema="toggleCinema"
+            @open-log="isLogOpen = true"
+        ></telemetry-hud>
+
+        <!-- Main Workspace: 3D Moon / 3D Site Diorama + Docked Right Inspector -->
+        <main class="stage-layout">
+            <lunar-stage
+                :eras="eras"
+                :progress="displayProgress"
+                :current-era="currentEra"
+                :is-dossier-open="isDossierOpen"
+                :cinema-mode="cinemaMode"
+                :selected-hotspot="selectedHotspot"
+                :auto-orbit-site="autoOrbitSite"
+                :site-camera-reset-tick="siteCameraResetTick"
+                :reduced-motion="reducedMotion"
+                @select-hotspot="selectHotspot"
+                @clear-hotspot="clearHotspot"
+                @toggle-auto-orbit="toggleAutoOrbit"
+                @reset-site-camera="resetSiteCamera"
+            ></lunar-stage>
+
+            <era-dossier
+                v-if="!cinemaMode"
+                :era="currentEra"
+                :is-open="isDossierOpen"
+                :selected-hotspot="selectedHotspot"
+                :transition-direction="transitionDirection"
+                @close="isDossierOpen = false"
+                @clear-hotspot="clearHotspot"
+                @select-hotspot="selectHotspot"
+            ></era-dossier>
+        </main>
+
+        <!-- Docked Bottom Horizontal Date Cursor (1969 -> 2070) -->
+        <timeline-scrubber
+            :eras="eras"
+            :progress="displayProgress"
+            :formatted-year="interpolatedYear"
+            :current-era="currentEra"
+            :is-playing="isPlaying"
+            :play-speed="playSpeed"
+            :cinema-mode="cinemaMode"
+            @scrub="handleScrub"
+            @select-era="selectEra"
+            @step-era="stepEra"
+            @toggle-play="togglePlay"
+            @cycle-speed="cycleSpeed"
+        ></timeline-scrubber>
+
+        <!-- Lunar Archive & 2070 Vision Log Modal (Lessons 10 & 11) -->
+        <mission-log-modal
+            :is-open="isLogOpen"
+            :entries="missionLogs"
+            :current-year="interpolatedYear"
+            :last-deleted-log="lastDeletedLog"
+            @close="isLogOpen = false"
+            @add-entry="addLogEntry"
+            @delete-entry="deleteLogEntry"
+            @restore-entry="restoreLogEntry"
+            @jump-to-year="jumpToYear"
+        ></mission-log-modal>
+    </div>
+
+    <!-- Vue 3 Global CDN -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <script>
+        if (!window.Vue) {
+            document.write('<script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.prod.js"><\/script>');
+        }
+    </script>
+
+    <!-- Three.js r149 Global UMD (WebGL 3D Lunar Site Environments) -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+    <script>
+        if (!window.THREE) {
+            document.write('<script src="https://unpkg.com/three@0.149.0/build/three.min.js"><\/script>');
+        }
+    </script>
+
+    <!-- Ordered App Scripts (works via file:// and http://) -->
+    <script src="js/data/eras.js"></script>
+    <script src="js/engine/siteDiorama3d.js"></script>
+    <script src="js/engine/lunarCanvas.js"></script>
+    <script src="js/components/TelemetryHud.js"></script>
+    <script src="js/components/LunarStage.js"></script>
+    <script src="js/components/EraDossier.js"></script>
+    <script src="js/components/TimelineScrubber.js"></script>
+    <script src="js/components/MissionLogModal.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>
