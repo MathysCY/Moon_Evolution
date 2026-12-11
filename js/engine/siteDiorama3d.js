@@ -428,6 +428,7 @@
         const mainCrater = !!o.mainCrater;
         const scrollWrap = !!o.scrollWrap;
         const roverRuts = !!o.roverRuts;
+        const rutHalf = o.rutHalfWidth || 0.82;
         const blastPad = !!o.blastPad;
 
         const craters = [];
@@ -459,7 +460,7 @@
                 y += craterDisp(x - c.x, z - c.z, c.r, c.d, c.rim);
             }
 
-            if (roverRuts && Math.abs(Math.abs(x) - 0.82) < 0.36) {
+            if (roverRuts && Math.abs(Math.abs(x) - rutHalf) < 0.36) {
                 y -= 0.095;
             }
 
@@ -502,7 +503,7 @@
                     shade *= lerp(0.76, 1.0, clamp(d / 4.5, 0, 1)) * (0.9 + 0.1 * ray);
                 }
             }
-            if (roverRuts && Math.abs(Math.abs(x) - 0.82) < 0.38) {
+            if (roverRuts && Math.abs(Math.abs(x) - rutHalf) < 0.38) {
                 shade *= 0.48;
             }
             colors[i * 3] = shade;
@@ -817,9 +818,22 @@
 
         resetCamera() {
             const type = this.hotspot ? this.hotspot.siteType : 'lander';
+            const variant = this.hotspot ? this.hotspot.variant : '';
             this.targetYaw = 0.62;
-            this.targetPitch = type === 'orbiter-csm' || type === 'orbiter-lidar' ? 0.40 : 0.28;
-            this.targetDistance = type === 'metropolis' || type === 'mass-driver' ? 14.5 : 10.6;
+            this.targetPitch = type === 'orbiter-csm' || type === 'orbiter-lidar'
+                ? 0.40
+                : (type === 'moonbase' && variant === 'hls' ? 0.20 : 0.28);
+            this.targetDistance = type === 'moonbase' && variant === 'hls'
+                ? 15.2
+                : (type === 'metropolis'
+                    ? 21.2
+                    : (type === 'mass-driver'
+                        ? 14.5
+                        : (type === 'moonbase'
+                            ? 17.6
+                            : (type === 'gateway'
+                                ? 16.8
+                                : (type === 'isru-mining' && variant === 'pad' ? 13.6 : 10.6)))));
         }
 
         drag(dx, dy) {
@@ -828,7 +842,7 @@
         }
 
         wheelZoom(deltaY) {
-            this.targetDistance = clamp(this.targetDistance + deltaY * 0.009, 4.8, 22.0);
+            this.targetDistance = clamp(this.targetDistance + deltaY * 0.009, 4.8, 26.0);
         }
 
         _clearSiteGroup() {
@@ -862,6 +876,7 @@
             const variant = hs.variant || '';
             const m = this.shared.mats;
             const upVec = new THREE.Vector3(0, 1, 0);
+            const VM = global.LunarApp.VehicleModels;
 
             function addStrutBetween(parent, pA, pB, radius, mat) {
                 const dir = new THREE.Vector3().subVectors(pB, pA);
@@ -1027,21 +1042,7 @@
                 const craft = new THREE.Group();
                 craft.position.y = 1.9;
                 if (type === 'orbiter-csm') {
-                    const sm = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 2.15, 20), m.titanium);
-                    sm.rotation.z = Math.PI * 0.5;
-                    const rad = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.78, 0.75, 20), m.darkMetal);
-                    rad.rotation.z = Math.PI * 0.5;
-                    const cm = new THREE.Mesh(new THREE.ConeGeometry(0.76, 1.1, 20), m.hullWhite);
-                    cm.rotation.z = -Math.PI * 0.5;
-                    cm.position.x = 1.62;
-                    const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.58, 0.9, 18, 1, true), m.darkMetal);
-                    nozzle.rotation.z = -Math.PI * 0.5;
-                    nozzle.position.x = -1.52;
-                    const hgaBoom = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.9, 6), m.titanium);
-                    hgaBoom.position.set(-1.1, 0.9, 0);
-                    const hgaDish = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.14, 12), m.hullWhite);
-                    hgaDish.position.set(-1.1, 1.35, 0);
-                    craft.add(sm, rad, cm, nozzle, hgaBoom, hgaDish);
+                    craft.add(VM.buildApolloCSM(THREE, m).group);
                     // Align CSM nose (-Z) with orbital flight direction over +Z scrolling terrain
                     craft.rotation.y = Math.PI * 0.5;
                 } else {
@@ -1100,6 +1101,7 @@
                     flatRadius: 2.0,
                     scrollWrap: true,
                     roverRuts: true,
+                    rutHalfWidth: variant === 'lunokhod' ? 1.12 : variant === 'ltv' ? 1.02 : 0.86,
                     seed: 1973
                 });
                 const terrain2 = terrain.clone();
@@ -1116,77 +1118,16 @@
                 group.add(tile1, tile2);
 
                 const rover = new THREE.Group();
-                const wheels = [];
+                let built;
                 if (variant === 'lunokhod') {
-                    const tub = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.70, 0.58, 14), m.hullWhite);
-                    tub.position.y = 0.74;
-                    const lid = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.06, 1.18), m.solarPanel);
-                    lid.position.set(-0.36, 1.28, 0);
-                    lid.rotation.z = 0.45;
-                    const eyes = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.52), m.darkMetal);
-                    eyes.position.set(0, 0.94, 0.78);
-                    rover.add(tub, lid, eyes);
-                    for (let side = -1; side <= 1; side += 2) {
-                        for (let wz = -0.86; wz <= 0.87; wz += 0.57) {
-                            const w = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.14, 16), m.darkMetal);
-                            w.rotation.z = Math.PI * 0.5;
-                            w.position.set(side * 0.82, 0.24, wz);
-                            wheels.push(w);
-                            rover.add(w);
-                        }
-                    }
+                    built = VM.buildLunokhod(THREE, m);
                 } else if (variant === 'ltv') {
-                    const body = new THREE.Mesh(new THREE.BoxGeometry(1.68, 1.08, 2.65), m.hullWhite);
-                    body.position.y = 0.94;
-                    const visor = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.56, 0.38), m.darkMetal);
-                    visor.position.set(0, 1.06, 1.34);
-                    const consoleGlow = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.12, 0.12), m.amberGlow);
-                    consoleGlow.position.set(0, 0.94, 1.28);
-                    const roof = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.14, 1.85), m.kaptonGold);
-                    roof.position.set(0, 1.54, -0.1);
-                    rover.add(body, visor, consoleGlow, roof);
-                    for (let side = -1; side <= 1; side += 2) {
-                        for (let wz = -0.9; wz <= 0.91; wz += 0.9) {
-                            const w = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.22, 16), m.darkMetal);
-                            w.rotation.z = Math.PI * 0.5;
-                            w.position.set(side * 0.92, 0.36, wz);
-                            wheels.push(w);
-                            rover.add(w);
-                        }
-                    }
-                    const headSpot = new THREE.SpotLight(0xfff4d6, 4.2, 22, 0.52, 0.45, 1.2);
-                    headSpot.position.set(0, 0.95, 1.48);
-                    headSpot.target.position.set(0, 0, 9);
-                    const beamCone = new THREE.Mesh(
-                        new THREE.ConeGeometry(1.6, 5.5, 14, 1, true),
-                        new THREE.MeshBasicMaterial({ color: 0xfff1cc, transparent: true, opacity: 0.08, side: THREE.DoubleSide })
-                    );
-                    beamCone.rotation.x = -Math.PI * 0.5;
-                    beamCone.position.set(0, 0.72, 4.2);
-                    rover.add(headSpot, headSpot.target, beamCone);
+                    built = VM.buildPressurizedLTV(THREE, m, { headlights: true });
                 } else {
-                    const deck = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.18, 2.25), m.kaptonGold);
-                    deck.position.y = 0.48;
-                    const seatL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.46, 0.42), m.hullWhite);
-                    seatL.position.set(-0.32, 0.78, -0.15);
-                    const seatR = seatL.clone();
-                    seatR.position.x = 0.32;
-                    const dish = new THREE.Mesh(new THREE.ConeGeometry(0.44, 0.16, 16, 1, true), m.kaptonGold);
-                    dish.position.set(0.35, 1.28, 0.75);
-                    dish.rotation.x = 0.45;
-                    const tvMast = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.75, 6), m.titanium);
-                    tvMast.position.set(-0.35, 0.95, 0.85);
-                    rover.add(deck, seatL, seatR, dish, tvMast);
-                    for (let side = -1; side <= 1; side += 2) {
-                        for (let wz = -0.85; wz <= 0.86; wz += 1.7) {
-                            const w = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.18, 16), m.titanium);
-                            w.rotation.z = Math.PI * 0.5;
-                            w.position.set(side * 0.82, 0.32, wz);
-                            wheels.push(w);
-                            rover.add(w);
-                        }
-                    }
+                    built = VM.buildApolloLRV(THREE, m);
                 }
+                rover.add(built.group);
+                const wheels = built.wheels;
                 enableShadows(rover, true, true);
                 group.add(rover);
 
@@ -1213,12 +1154,13 @@
                     tile2.position.z = zOff + 112;
                     rover.position.y = Math.sin(t * 7.5) * 0.03;
                     for (let i = 0; i < wheels.length; i++) {
-                        wheels[i].rotation.x += 0.1;
+                        wheels[i].rotation.x = (t * 2.5) / (wheels[i].userData.radius || 0.32);
                     }
+                    built.update(t);
                     const p = dustGeo.attributes.position;
                     for (let i = 0; i < dustCount; i++) {
                         const phase = (t * 1.45 + i * 0.023) % 1;
-                        const side = i % 2 === 0 ? -0.82 : 0.82;
+                        const side = i % 2 === 0 ? -built.trackHalf : built.trackHalf;
                         p.setXYZ(i, side + Math.sin(i * 3.1) * 0.18, 0.12 + phase * (1 - phase) * 1.85, -0.9 - phase * 3.6);
                     }
                     p.needsUpdate = true;
@@ -1277,7 +1219,7 @@
                 }
             } else if (type === 'gateway') {
                 // NRHO Lunar Gateway + Docked Orion + Canadarm3 + Curved Cratered Lunar Limb
-                this.targetCenter = [0, 0.4, 0];
+                this.targetCenter = [0.6, 0.4, 0];
                 const limb = new THREE.Mesh(new THREE.SphereGeometry(32, 64, 48), m.regolithLimb);
                 limb.position.set(0, -35.5, -4);
                 limb.receiveShadow = true;
@@ -1292,9 +1234,10 @@
                 const ihab = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 1.65, 14), m.titanium);
                 ihab.rotation.z = Math.PI * 0.5;
                 ihab.position.x = 1.75;
-                const orion = new THREE.Mesh(new THREE.ConeGeometry(0.65, 0.95, 14), m.hullWhite);
-                orion.rotation.z = Math.PI * 0.5;
-                orion.position.x = 3.05;
+                const orion = VM.buildOrion(THREE, m).group;
+                orion.scale.setScalar(0.85);
+                orion.rotation.y = Math.PI;
+                orion.position.x = 3.15;
                 const cupola = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 10), m.glassDome);
                 cupola.position.set(0, 0.85, 0);
                 station.add(ppe, halo, ihab, orion, cupola);
@@ -1339,42 +1282,23 @@
                 // Ultra-low 9° South Pole Raking Sunlight
                 this.sunLight.position.set(28, 5.4, 14);
                 const { mesh: terrain, sampleHeight } = buildLunarTerrain(THREE, m, {
-                    flatRadius: 5.2,
+                    flatRadius: 6.2,
                     blastPad: variant === 'hls',
                     seed: 2033
                 });
                 group.add(terrain);
-                group.add(buildBoulderField(THREE, m, sampleHeight, 5.0, 330));
+                group.add(buildBoulderField(THREE, m, sampleHeight, 6.0, 330));
 
                 if (variant === 'hls') {
-                    const hls = new THREE.Group();
-                    const hull = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.08, 5.4, 20), m.hullWhite);
-                    hull.position.y = 3.3;
-                    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.95, 1.5, 20), m.hullWhite);
-                    nose.position.y = 6.75;
-                    const solarBand = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 0.95, 20), m.solarPanel);
-                    solarBand.position.y = 4.3;
-                    const crewBand = new THREE.Mesh(new THREE.CylinderGeometry(0.98, 0.98, 0.25, 20), m.amberGlow);
-                    crewBand.position.y = 5.25;
-                    hls.add(hull, nose, solarBand, crewBand);
-                    for (let i = 0; i < 4; i++) {
-                        const a = (i / 4) * Math.PI * 2 + 0.4;
-                        addStrutBetween(
-                            hls,
-                            new THREE.Vector3(Math.cos(a) * 0.95, 1.35, Math.sin(a) * 0.95),
-                            new THREE.Vector3(Math.cos(a) * 1.65, 0.05, Math.sin(a) * 1.65),
-                            0.065,
-                            m.darkMetal
-                        );
-                    }
-                    const elev = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.38, 0.48), m.kaptonGold);
-                    elev.position.set(1.22, 1.2, 0);
-                    hls.add(elev);
-                    enableShadows(hls, true, true);
-                    group.add(hls);
-                    this.targetCenter = [0, 2.2, 0];
+                    const hlsV = VM.buildStarshipVehicle(THREE, m, { R: 0.95, H: 5.4, nose: 1.7, legH: 1.55, hls: true, tiles: true });
+                    enableShadows(hlsV.group, true, true);
+                    group.add(hlsV.group);
+                    this.targetCenter = [0, 4.1, 0];
+                    const elev = hlsV.elevator;
+                    const eMin = hlsV.elevatorMinY;
+                    const eMax = hlsV.elevatorMaxY;
                     this.animUpdater = (t) => {
-                        elev.position.y = 0.4 + ((Math.sin(t * 0.85) + 1) * 0.5) * 4.5;
+                        elev.position.y = eMin + ((Math.sin(t * 0.85) + 1) * 0.5) * (eMax - eMin);
                     };
                 } else if (variant === 'relay') {
                     const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.40, 4.9, 8), m.titanium);
@@ -1392,6 +1316,7 @@
                         dish.rotation.y = Math.sin(t * 0.5) * 0.4;
                     };
                 } else {
+                    this.targetCenter = [0.2, 1.5, 0];
                     const hab = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.18, 3.3, 18), m.hullWhite);
                     hab.rotation.z = Math.PI * 0.5;
                     hab.position.set(-1.1, 1.08, 0);
@@ -1423,31 +1348,20 @@
                     group.add(campLight);
 
                     const patrol = new THREE.Group();
-                    const pBody = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.56, 1.55), m.hullWhite);
-                    pBody.position.y = 0.46;
-                    const pVisor = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.28, 0.22), m.amberGlow);
-                    pVisor.position.set(0, 0.52, 0.74);
-                    const pRoof = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.12, 1.12), m.kaptonGold);
-                    pRoof.position.y = 0.78;
-                    for (let ws = -1; ws <= 1; ws += 2) {
-                        for (let wz = -0.52; wz <= 0.53; wz += 1.04) {
-                            const pw = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.15, 12), m.darkMetal);
-                            pw.rotation.z = Math.PI * 0.5;
-                            pw.position.set(ws * 0.64, 0.22, wz);
-                            patrol.add(pw);
-                        }
-                    }
-                    const pLight = new THREE.SpotLight(0xfff1cc, 4.2, 14, 0.55, 0.4);
-                    pLight.position.set(0, 0.48, 0.78);
-                    pLight.target.position.set(0, 0, 5.2);
-                    patrol.add(pBody, pVisor, pRoof, pLight, pLight.target);
+                    const scout = VM.buildPressurizedLTV(THREE, m, { headlights: true });
+                    patrol.add(scout.group);
+                    patrol.scale.setScalar(0.5);
                     group.add(patrol);
 
                     enableShadows(group, true, true);
                     this.animUpdater = (t) => {
-                        const a = Math.PI * 0.72 + t * 0.42;
-                        patrol.position.set(Math.cos(a) * 3.85, 0, Math.sin(a) * 3.85);
+                        const a = Math.PI * 0.72 + t * 0.36;
+                        patrol.position.set(Math.cos(a) * 4.95, 0, Math.sin(a) * 4.95);
                         patrol.rotation.y = -a;
+                        for (let i = 0; i < scout.wheels.length; i++) {
+                            scout.wheels[i].rotation.x = (t * 0.36 * 4.95) / ((scout.wheels[i].userData.radius || 0.4) * 0.5);
+                        }
+                        scout.update(t);
                     };
                 }
             } else if (type === 'isru-mining') {
@@ -1488,25 +1402,27 @@
                 if (variant === 'pad') {
                     const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 2.05, 0.18, 6), m.sintered);
                     pad.position.set(1.6, 0.09, 2.2);
-                    const rocket = new THREE.Group();
-                    rocket.position.set(1.6, 0.9, 2.2);
-                    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.54, 2.2, 18), m.hullWhite);
-                    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.44, 0.74, 18), m.kaptonGold);
-                    nose.position.y = 1.44;
+                    const tankerV = VM.buildStarshipVehicle(THREE, m, { R: 0.62, H: 3.3, nose: 1.15, legH: 0.95, hls: false, tiles: true });
+                    const rocket = tankerV.group;
+                    rocket.position.set(1.6, 0.18, 2.2);
+                    rocket.rotation.y = Math.PI * 0.5;
                     const exhaust = new THREE.Mesh(
                         new THREE.ConeGeometry(0.55, 1.8, 14),
                         new THREE.MeshBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.78 })
                     );
                     exhaust.rotation.x = Math.PI;
-                    exhaust.position.y = -1.7;
+                    exhaust.position.y = tankerV.engineExitY - 0.8;
                     const exLight = new THREE.PointLight(0x60a5fa, 3.8, 14);
-                    exLight.position.y = -1.2;
-                    rocket.add(body, nose, exhaust, exLight);
-                    group.add(pad, rocket);
+                    exLight.position.y = tankerV.engineExitY - 0.4;
+                    rocket.add(exhaust, exLight);
+                    const tower = VM.buildLaunchTower(THREE, m, 4.4, 2.6, 0.85);
+                    tower.position.set(3.35, 0.18, 2.2);
+                    group.add(pad, rocket, tower);
                     enableShadows(group, true, true);
+                    this.targetCenter = [0.4, 1.8, 0.5];
                     this.animUpdater = (t) => {
                         const cyc = (t * 0.28) % 1;
-                        rocket.position.y = cyc < 0.35 ? 1.1 : 1.1 + Math.pow((cyc - 0.35) * 1.54, 2) * 12;
+                        rocket.position.y = cyc < 0.35 ? 0.18 : 0.18 + Math.pow((cyc - 0.35) * 1.54, 2) * 12;
                         exhaust.visible = cyc >= 0.3;
                         exLight.intensity = cyc >= 0.3 ? 4.2 : 0.4;
                     };
@@ -1694,8 +1610,16 @@
                 group.add(parkRing);
 
                 const pod = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.26, 0.36), m.amberGlow);
-                const shuttle = new THREE.Mesh(new THREE.ConeGeometry(0.30, 0.90, 14), m.hullWhite);
-                shuttle.position.set(4.6, 0.6, 3.2);
+                const shuttleV = VM.buildStarshipVehicle(THREE, m, { R: 0.28, H: 1.35, nose: 0.48, legH: 0.35, hls: false, tiles: true });
+                const shuttle = shuttleV.group;
+                shuttle.position.set(4.6, 0.05, 3.2);
+                const shuttlePlume = new THREE.Mesh(
+                    new THREE.ConeGeometry(0.26, 0.95, 12),
+                    new THREE.MeshBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.78 })
+                );
+                shuttlePlume.rotation.x = Math.PI;
+                shuttlePlume.position.y = shuttleV.engineExitY - 0.42;
+                shuttle.add(shuttlePlume);
                 group.add(pod, shuttle);
                 enableShadows(group, true, true);
                 this.targetCenter = [0, 1.2, 0];
@@ -1703,7 +1627,7 @@
                 this.animUpdater = (t) => {
                     const pT = (t * 0.28) % 1;
                     pod.position.set(lerp(-6.8, 6.8, pT), 0.35, lerp(2.8, -2.8, pT));
-                    shuttle.position.y = 0.5 + ((t * 0.22) % 1) * 7.8;
+                    shuttle.position.y = 0.05 + ((t * 0.22) % 1) * 5.6;
                 };
             } else {
                 // Selene Orbital Shipyard Drydock over curved cratered lunar limb
